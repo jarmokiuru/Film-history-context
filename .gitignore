@@ -4,3 +4,7 @@ node_modules/
 .cache/
 *.log
 .DS_Store
+
+# Rendered snapshots of API output, generated for sharing. Point-in-time dumps
+# of what the app produces, not source — regenerate rather than commit.
+snapshot.html
