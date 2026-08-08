@@ -82,11 +82,17 @@ export async function build({ tmdbId, qid, title, year }) {
     };
   }
 
+  // Needs the film's year, so it runs after the parallel batch rather than inside it.
+  const collaborators = wikidata.excludePosthumousCredits(
+    data.collaborators || [],
+    tmdbDetails?.year || data.facts?.year
+  );
+
   const evidence = {
     tmdb: tmdbDetails,
     wikidata: data.facts,
     wikipedia: wikipediaData,
-    collaborators: data.collaborators || [],
+    collaborators,
     descendants: data.descendants || [],
   };
 

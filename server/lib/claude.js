@@ -197,9 +197,10 @@ export function buildPrompt(evidence) {
   if (collaborators?.length) {
     lines.push(
       '',
-      '## Verified collaborator filmographies',
-      '(From Wikidata. These are hard links between filmmakers — use them where they illuminate',
-      'a lineage, and do not contradict them.)'
+      '## Shared credits from Wikidata',
+      '(People credited on this film, and the other films they are credited on. Treat these as',
+      'factual and do not contradict them — but note a composer may appear because existing music',
+      'was licensed rather than written for the film, so do not call that a collaboration.)'
     );
     for (const person of collaborators) {
       const films = person.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ''}`).join(', ');

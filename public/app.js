@@ -242,7 +242,9 @@ function renderDossier(data) {
     html.push(
       section(
         'Careers that run through this film',
-        `<p class="note-empty">Verified from Wikidata — the same people, on other films, across the decades.</p>
+        `<p class="note-empty">From Wikidata: people credited on this film, and the other films they are
+          credited on. Usually that means they worked on both — but for music it can also mean an
+          existing composition was licensed, so a composer here did not necessarily write for the film.</p>
         <div>${collaborators
           .map(
             (person) => `

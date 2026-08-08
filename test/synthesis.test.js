@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOSSIER_SCHEMA, buildPrompt } from '../server/lib/claude.js';
+import { excludePosthumousCredits } from '../server/lib/wikidata.js';
 
 /**
  * Structured outputs reject schemas that use unsupported keywords or leave
@@ -96,6 +97,33 @@ test('prompt carries the facts the model is meant to reason over', () => {
   assert.match(prompt, /Georgy Rerberg \(cinematographer\) — also: The Mirror \(1975\)/);
   assert.match(prompt, /Kodak 5247/);
   assert.match(prompt, /Wikipedia — Production/);
+});
+
+test('drops people who died before the film was made', () => {
+  // The real 2001 case: Wikidata credits both Strausses via licensed recordings.
+  const people = [
+    { name: 'Stanley Kubrick', deathYear: 1999 },
+    { name: 'Geoffrey Unsworth', deathYear: 1978 },
+    { name: 'Richard Strauss', deathYear: 1949 },
+    { name: 'Johann Strauss II', deathYear: 1899 },
+    { name: 'György Ligeti', deathYear: 2006 },
+  ];
+
+  const kept = excludePosthumousCredits(people, 1968).map((p) => p.name);
+  assert.deepEqual(kept, ['Stanley Kubrick', 'Geoffrey Unsworth', 'György Ligeti']);
+});
+
+test('keeps the living, and anyone whose death date is unknown', () => {
+  const people = [
+    { name: 'Christopher Doyle', deathYear: null },
+    { name: 'Died the release year', deathYear: 2000 },
+  ];
+  assert.equal(excludePosthumousCredits(people, 2000).length, 2);
+});
+
+test('leaves the list alone when the film year is unknown', () => {
+  const people = [{ name: 'Richard Strauss', deathYear: 1949 }];
+  assert.equal(excludePosthumousCredits(people, null).length, 1);
 });
 
 test('prompt survives sources that returned nothing', () => {

@@ -136,7 +136,7 @@ export async function facts(qid) {
 export async function collaboratorNetwork(qid, { perPerson = 8 } = {}) {
   const rows = await cached('wd-collaborators', qid, () =>
     query(`
-      SELECT ?role ?person ?personLabel ?other ?otherLabel ?sitelinks (MIN(?date) AS ?first) WHERE {
+      SELECT ?role ?person ?personLabel ?death ?other ?otherLabel ?sitelinks (MIN(?date) AS ?first) WHERE {
         VALUES (?prop ?role) {
           (wdt:P57  "director")
           (wdt:P344 "cinematographer")
@@ -149,13 +149,15 @@ export async function collaboratorNetwork(qid, { perPerson = 8 } = {}) {
         ?other wdt:P31/wdt:P279* wd:Q11424 .
         FILTER(?other != wd:${qid})
         OPTIONAL { ?other wdt:P577 ?date }
+        # Date of death, used to drop people who cannot have worked on this film.
+        OPTIONAL { ?person wdt:P570 ?death }
         # Number of Wikipedia language editions covering the film — the cheapest
         # decent proxy for notability, so a career is represented by the work
         # people actually know rather than by whatever came first alphabetically.
         ?other wikibase:sitelinks ?sitelinks .
         SERVICE wikibase:label { bd:serviceParam wikibase:language "en" }
       }
-      GROUP BY ?role ?person ?personLabel ?other ?otherLabel ?sitelinks
+      GROUP BY ?role ?person ?personLabel ?death ?other ?otherLabel ?sitelinks
       ORDER BY DESC(?sitelinks)
       LIMIT 600
     `)
@@ -174,7 +176,16 @@ export async function collaboratorNetwork(qid, { perPerson = 8 } = {}) {
     if (!filmTitle || filmTitle === filmQid) continue;
 
     const key = `${role}:${personQid}`;
-    if (!people.has(key)) people.set(key, { role, qid: personQid, name: personName, films: [] });
+    if (!people.has(key)) {
+      const death = val(row, 'death');
+      people.set(key, {
+        role,
+        qid: personQid,
+        name: personName,
+        deathYear: death ? Number(String(death).slice(0, 4)) : null,
+        films: [],
+      });
+    }
 
     const entry = people.get(key);
     // Wikidata often holds one item per release/version; collapse by title.
@@ -196,6 +207,7 @@ export async function collaboratorNetwork(qid, { perPerson = 8 } = {}) {
       merged.set(person.qid, { ...person, roles: [person.role] });
       continue;
     }
+    existing.deathYear ??= person.deathYear;
     if (!existing.roles.includes(person.role)) existing.roles.push(person.role);
     for (const film of person.films) {
       if (!existing.films.some((f) => f.title === film.title)) existing.films.push(film);
@@ -213,6 +225,21 @@ export async function collaboratorNetwork(qid, { perPerson = 8 } = {}) {
     }))
     .filter((person) => person.films.length > 0)
     .sort((a, b) => b.films.length - a.films.length);
+}
+
+/**
+ * Wikidata's `composer` property does not distinguish "wrote the score for this
+ * film" from "wrote music the film later licensed". That is how Richard Strauss,
+ * dead since 1949, ends up credited on a 1968 film alongside its actual crew.
+ *
+ * Death date is the one unambiguous test available: a person who died before the
+ * film existed did not work on it. It is a floor, not a solution — a living
+ * composer whose concert work gets licensed still slips through, which is why the
+ * UI describes this section as a shared credit rather than a collaboration.
+ */
+export function excludePosthumousCredits(people, filmYear) {
+  if (!filmYear) return people;
+  return people.filter((person) => !person.deathYear || person.deathYear >= filmYear);
 }
 
 /**
