@@ -1,0 +1,19 @@
+{
+  "name": "film-history-context",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Type a film title, get its place in film history: influences, descendants, movements, and the collaborators that connect filmmakers across decades.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.72.0",
+    "express": "^4.21.2"
+  }
+}
