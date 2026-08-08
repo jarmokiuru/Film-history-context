@@ -41,7 +41,8 @@ export const config = {
   port: Number(process.env.PORT) || 3000,
   tmdbKey: process.env.TMDB_API_KEY?.trim() || null,
   anthropicKey: process.env.ANTHROPIC_API_KEY?.trim() || null,
-  anthropicModel: process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-5',
+  // Keep in step with ANTHROPIC_MODEL in .env.example.
+  anthropicModel: process.env.ANTHROPIC_MODEL?.trim() || 'claude-opus-5',
   anthropicBaseUrl: (process.env.ANTHROPIC_BASE_URL?.trim() || 'https://api.anthropic.com').replace(/\/$/, ''),
   cacheDir: path.join(ROOT, '.cache'),
   cacheTtlMs: (Number(process.env.CACHE_TTL_HOURS) || 168) * 3600 * 1000,

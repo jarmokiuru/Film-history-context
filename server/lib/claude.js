@@ -228,14 +228,13 @@ export function buildPrompt(evidence) {
 }
 
 /**
- * Turns the gathered facts into the interpretive layer. Cached by film so a
- * second visitor to the same dossier costs nothing.
+ * The API call, with failures translated into something a person can act on.
+ * A rejected key and an unavailable model both surface as opaque HTTP errors
+ * otherwise, and those are the two most likely problems on a first run.
  */
-export async function synthesise(evidence, { cacheKey }) {
-  if (!isEnabled()) return null;
-
-  return cached('claude-dossier', `${config.anthropicModel}|${cacheKey}`, async () => {
-    const response = await getClient().beta.messages.create({
+async function requestSynthesis(evidence) {
+  try {
+    return await getClient().beta.messages.create({
       model: config.anthropicModel,
       max_tokens: 16000,
       system: SYSTEM,
@@ -258,6 +257,36 @@ export async function synthesise(evidence, { cacheKey }) {
         },
       ],
     });
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError) {
+      throw new Error('ANTHROPIC_API_KEY was rejected. Check the key in your .env file.');
+    }
+    if (error instanceof Anthropic.NotFoundError) {
+      throw new Error(
+        `Your account cannot reach the model "${config.anthropicModel}". Set ANTHROPIC_MODEL in .env to one you do have.`
+      );
+    }
+    if (error instanceof Anthropic.PermissionDeniedError) {
+      throw new Error(
+        `Access denied for "${config.anthropicModel}" — the key is valid but lacks permission for this model.`
+      );
+    }
+    if (error instanceof Anthropic.RateLimitError) {
+      throw new Error('Rate limited by the Anthropic API. Wait a moment and reload.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Turns the gathered facts into the interpretive layer. Cached by film so a
+ * second visitor to the same dossier costs nothing.
+ */
+export async function synthesise(evidence, { cacheKey }) {
+  if (!isEnabled()) return null;
+
+  return cached('claude-dossier', `${config.anthropicModel}|${cacheKey}`, async () => {
+    const response = await requestSynthesis(evidence);
 
     if (response.stop_reason === 'refusal') {
       const error = new Error(

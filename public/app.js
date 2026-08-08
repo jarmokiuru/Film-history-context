@@ -342,15 +342,28 @@ function renderDossier(data) {
   }
 
   // --- what was missing ---------------------------------------------------
-  const notes = [];
-  if (!synthesis && !meta.capabilities.synthesis) {
-    notes.push('Historical synthesis is off — set ANTHROPIC_API_KEY to get the influence lineage and essay.');
+  // A key that is set but rejected is the likeliest problem when someone first
+  // runs this, so show what actually broke rather than just naming the source.
+  const synthesisFailure = meta.failures?.find((f) => f.source === 'claude');
+  if (synthesisFailure) {
+    html.push(`
+      <div class="status error" style="max-width:none">
+        <strong>The historical synthesis failed.</strong> The factual sections above are unaffected.
+        <br />${esc(synthesisFailure.error)}
+      </div>`);
+  } else if (!synthesis && !meta.capabilities.synthesis) {
+    html.push(
+      '<p class="colophon">Historical synthesis is off — set ANTHROPIC_API_KEY to get the influence lineage and essay.</p>'
+    );
   }
-  if (meta.failures?.length) {
-    notes.push(`Some sources did not answer: ${meta.failures.map((f) => f.source).join(', ')}.`);
-  }
-  if (notes.length) {
-    html.push(`<p class="colophon">${notes.map(esc).join(' ')}</p>`);
+
+  const otherFailures = (meta.failures || []).filter((f) => f.source !== 'claude');
+  if (otherFailures.length) {
+    html.push(
+      `<p class="colophon">${esc(
+        `Some sources did not answer: ${otherFailures.map((f) => `${f.source} (${f.error})`).join('; ')}.`
+      )}</p>`
+    );
   }
 
   els.dossier.innerHTML = html.join('');
